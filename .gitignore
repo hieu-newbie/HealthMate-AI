@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Builds
+dist/
+functions/lib/
+.firebase/
+*.tsbuildinfo
+
+# Environment & Secrets (KHÔNG BAO GIỜ COMMIT)
+.env
+.env.local
+.env.*.local
+functions/.env
+functions/.env.local
+functions/.secret.local
+serviceAccountKey.json
+*.pem
+
+# Logs & Cache
+*.log
+npm-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.vite/
+coverage/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
