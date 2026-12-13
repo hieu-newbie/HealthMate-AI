@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Be Vietnam Pro", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    --surface-bg: #f8fafc;
+    --surface-card: #ffffff;
+    --surface-elevated: #ffffff;
+    --brand-emerald: #059669;
+    --brand-sky: #0284c7;
+  }
+
+  .dark {
+    --surface-bg: #020617;
+    --surface-card: #0f172a;
+    --surface-elevated: #1e293b;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface-bg);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Premium HealthTech subtle card elevation & transitions */
+.hm-card {
+  background-color: var(--surface-card);
+  border: 1px solid rgb(226 232 240 / 0.85);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 8px 24px -12px rgb(15 23 42 / 0.08);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.dark .hm-card {
+  border-color: rgb(30 41 59 / 0.9);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 12px 32px -16px rgb(0 0 0 / 0.55);
+}
+
+.hm-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgb(16 185 129 / 0.35);
+  box-shadow:
+    0 4px 12px rgb(5 150 105 / 0.08),
+    0 14px 28px -12px rgb(2 132 199 / 0.12);
+}
+
+@keyframes hmFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hm-fade-in {
+  animation: hmFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(100 116 139 / 0.65);
+}

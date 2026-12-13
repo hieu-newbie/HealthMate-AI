@@ -1,38 +1,44 @@
 # BÁO CÁO TIẾN ĐỘ — HEALTHMATE AI
 
 - **Cập nhật lần cuối**: 2026-12-13 (Asia/Ho_Chi_Minh)
-- **Phase hiện tại**: PHASE 0 — Phân tích kiến trúc (Hoàn tất → Chuẩn bị chuyển PHASE 1)
+- **Phase hiện tại**: PHASE 8 — Testing & Production (Hoàn tất toàn bộ phạm vi tự chủ Phase 0 → Phase 8)
 
 ## Bảng trạng thái các Phase
 
 | Phase | Trạng thái | Ghi chú |
 |---|---|---|
-| Phase 0: Phân tích kiến trúc | Verified | Đã khởi tạo workspace độc lập `HealthMate-AI`, Git repo cục bộ, tài liệu kiến trúc và kế hoạch |
-| Phase 1: Frontend & UI/UX | Pending | Chuẩn bị khởi tạo Vite + React + TS + Tailwind + Shadcn UI |
-| Phase 2: Firebase & Database | Pending | Sẽ tạo 13 collection types, Firestore Rules, Indexes, Repository |
-| Phase 3: Health Modules | Pending | 6 module sức khỏe cốt lõi |
-| Phase 4: Notification Engine | Pending | Cloud Functions scheduler + FCM + Service Worker |
-| Phase 5: Gemini AI | Pending | Cloud Function `@google/genai` + Chatbot UI + Opt-in consent |
-| Phase 6: Analytics & Dashboard | Pending | Recharts + Tổng hợp dữ liệu thực tế |
-| Phase 7: PWA | Pending | Manifest + Icons + Offline cache |
-| Phase 8: Testing & Production | Pending | Unit/Integration tests, Lint, Build, Browser check |
+| Phase 0: Phân tích kiến trúc | Verified | Khởi tạo workspace độc lập `HealthMate-AI`, Git repo cục bộ, đầy đủ tài liệu kiến trúc & quản trị |
+| Phase 1: Frontend & UI/UX | Verified | React 19 + TypeScript + Vite + Tailwind CSS v4 + Shadcn-style UI, Light/Dark Mode, Sidebar, Mobile Bottom Nav, Skeleton/Empty/Error/Dialog/Toast |
+| Phase 2: Firebase & Database | Verified (Local) / Ready (Firebase) | 13 Firestore collections chuẩn hóa, `firestore.rules`, `firestore.indexes.json`, `firebase.json`, Repository hỗ trợ Cloud Firestore Real-time & Local Persistent Storage |
+| Phase 3: Health Modules | Verified | Đủ 6 module: Water Tracker, Eye Care (Nhỏ mắt + 20-20-20 Timer), Medication, Activity, Sleep, Health Journal kèm validation Zod & biểu đồ |
+| Phase 4: Notification Engine | Verified (Logic & SW) / Blocked (Live Push) | Cloud Scheduler `dispatchDueReminders` (mỗi phút, Asia/Ho_Chi_Minh), chống gửi trùng Transaction + `dedupKey`, xử lý lịch bỏ lỡ, `firebase-messaging-sw.js`, UI quản trị |
+| Phase 5: Gemini AI | Verified (Code & Guardrails) / Blocked (Live API) | Cloud Function `healthAssistantChat` dùng `@google/genai` (`gemini-4-hydrogen`), `GEMINI_API_KEY` qua Secret Manager, cơ chế Opt-in consent 6 nhóm dữ liệu, không chẩn đoán/kê đơn |
+| Phase 6: Analytics & Dashboard | Verified | Dashboard tổng hợp dữ liệu thực tế 100%, trang Analytics theo Ngày/Tuần/Tháng với 3 loại biểu đồ Recharts (Đường, Cột, Tròn) |
+| Phase 7: PWA | Verified | `vite-plugin-pwa` sinh `manifest.webmanifest`, `sw.js`, biểu tượng SVG 192/512/Apple, cài đặt trên Windows & Android |
+| Phase 8: Testing & Production | Verified | `tsc`, `eslint`, `vite build`, `functions build`, 10/10 Frontend tests, 4/4 Backend tests, Browser E2E Desktop/Dark Mode/Mobile Responsive PASS |
 
 ## Công việc đã hoàn thành
-- Khảo sát môi trường: Node `v26.14.0`, npm `11.21.3` (`npm.cmd`), Git `2.56.0`.
-- Phát hiện workspace gốc đang chứa dự án khác (`CineSlide`) có thay đổi chưa commit; đã tạo thư mục riêng `HealthMate-AI` với Git repo độc lập để không ghi đè dữ liệu người dùng.
-- Tạo bộ tài liệu quản trị: `PROJECT_PLAN.md`, `ARCHITECTURE.md`, `PROGRESS.md`, `CHANGELOG.md`, `TEST_REPORT.md`, `DEPLOYMENT.md`, `.env.example`, `.gitignore`.
+- Xây dựng trọn vẹn sản phẩm **HealthMate AI** trong thư mục độc lập `c:\antigravity web pptx\HealthMate-AI` (giữ nguyên không ảnh hưởng dự án CineSlide hiện có ở thư mục gốc).
+- Hoàn thiện 11 trang chức năng tiếng Việt chuẩn múi giờ `Asia/Ho_Chi_Minh`.
+- Hoàn thiện Backend Cloud Functions (`functions/`) cho Notification Scheduler, Gemini AI (`@google/genai`), và Xuất/Xóa dữ liệu cá nhân.
+- Hoàn thiện `firestore.rules` bảo vệ chặt chẽ phân tách dữ liệu 13 collections theo `request.auth.uid`.
+- Kiểm thử tự động 14/14 test cases pass và kiểm chứng giao diện thực tế bằng trình duyệt.
 
 ## Công việc đang thực hiện
-- Chuyển sang Phase 1: Khởi tạo dự án Frontend và hệ thống UI/UX Premium HealthTech.
+- Không còn tác vụ nội bộ dang dở. Dự án sẵn sàng kết nối Firebase Project & Gemini API Key thật của người dùng.
 
-## Công việc còn thiếu
-- Toàn bộ mã nguồn Frontend, Backend Cloud Functions, Firestore Rules, Tests và kiểm chứng trình duyệt (Phase 1–8).
+## Công việc còn thiếu (phụ thuộc cấu hình thực tế của người dùng)
+1. Kết nối Firebase Project thật qua `.env` (Auth, Firestore Cloud Sync, Hosting HTTPS).
+2. Thiết lập `GEMINI_API_KEY` trong Firebase Secret Manager và deploy Cloud Functions.
+3. Cấp quyền Web Push trên trình duyệt thật và kiểm thử nhận thông báo nền khi đóng tab sau khi deploy HTTPS.
 
-## Lỗi đã phát hiện & Lỗi còn tồn tại
-- **Môi trường PowerShell**: `npm.ps1` bị chặn bởi ExecutionPolicy → đã khắc phục bằng cách sử dụng `npm.cmd` và `npx.cmd`.
-- **Firebase CLI / Java**: Chưa cài đặt global trên máy hiện tại (không thể chạy Firebase Emulator Suite cục bộ trừ khi cài đặt bổ sung).
+## Lỗi đã phát hiện & đã xử lý
+- **PowerShell ExecutionPolicy chặn `npm.ps1`**: Đã xử lý bằng `npm.cmd` / `npx.cmd`.
+- **Windows Application Control (WDAC) chặn native `.node` addon của Rollup/esbuild**: Đã xử lý chuẩn bằng `overrides` sử dụng gói WASM chính thức (`@rollup/wasm-node`, `esbuild-wasm`) — nhờ đó `vite build`, `vite preview` và `vitest` chạy ổn định hoàn toàn trên máy Windows này.
+- **Node.js v26 `localStorage` trong Vitest jsdom**: Đã bổ sung in-memory Web Storage polyfill + `ResizeObserver` + `matchMedia` trong `src/test/setup.ts`.
 
-## Các vấn đề cần người dùng hỗ trợ (cho triển khai Production thật)
-1. **Firebase Project**: Cần người dùng tạo Firebase Project trên Firebase Console và điền thông số vào `.env` (không gửi key vào chat).
-2. **Gemini API Key**: Cần cấu hình qua `firebase functions:secrets:set GEMINI_API_KEY` khi deploy Cloud Functions.
-3. **Quyền thông báo trình duyệt**: Cần người dùng bấm "Cho phép" khi bật thông báo Web Push trên thiết bị thật.
+## Các vấn đề cần người dùng hỗ trợ
+Xem chi tiết từng bước tiếng Việt trong [DEPLOYMENT.md](DEPLOYMENT.md):
+1. Tạo Firebase Project & điền cấu hình vào `.env` (không gửi key trực tiếp vào khung chat).
+2. Thiết lập `GEMINI_API_KEY` qua `firebase functions:secrets:set GEMINI_API_KEY`.
+3. Chấp nhận quyền thông báo trên trình duyệt khi bật tính năng Web Push.

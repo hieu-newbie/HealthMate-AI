@@ -1,0 +1,175 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Kiểm tra người dùng đã xác thực
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    // Kiểm tra chủ sở hữu theo document ID == uid
+    function isSelf(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Kiểm tra chủ sở hữu theo trường userId trong dữ liệu
+    function isOwnerResource() {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    function isOwnerIncoming() {
+      return isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Không cho phép đổi chủ sở hữu userId khi cập nhật
+    function keepsOwnerUnchanged() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // 1. users (document ID == uid)
+    match /users/{userId} {
+      allow read: if isSelf(userId);
+      allow create: if isSelf(userId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string;
+      allow update: if isSelf(userId)
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if isSelf(userId);
+    }
+
+    // 2. user_settings (document ID == uid)
+    match /user_settings/{userId} {
+      allow read: if isSelf(userId);
+      allow create: if isSelf(userId)
+        && isOwnerIncoming()
+        && request.resource.data.waterGoalMl is number
+        && request.resource.data.waterGoalMl >= 500
+        && request.resource.data.waterGoalMl <= 6000;
+      allow update: if isSelf(userId)
+        && isOwnerIncoming()
+        && keepsOwnerUnchanged();
+      allow delete: if isSelf(userId);
+    }
+
+    // 3. reminders
+    match /reminders/{reminderId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.scheduleTimes is list
+        && request.resource.data.scheduleTimes.size() >= 1;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 4. water_logs
+    match /water_logs/{logId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.amountMl is number
+        && request.resource.data.amountMl >= 50
+        && request.resource.data.amountMl <= 2000
+        && request.resource.data.dateKey is string;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 5. eye_care_logs
+    match /eye_care_logs/{logId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.type in ['eye_drop', 'eye_rest']
+        && request.resource.data.status in ['completed', 'skipped'];
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 6. medications
+    match /medications/{medId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.dosageNote is string
+        && request.resource.data.dosageNote.size() >= 1;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 7. medication_logs
+    match /medication_logs/{logId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.status in ['taken', 'skipped'];
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 8. activity_logs
+    match /activity_logs/{logId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.activityType in ['stand', 'walk', 'stretch', 'exercise']
+        && request.resource.data.durationMinutes is number
+        && request.resource.data.durationMinutes >= 1
+        && request.resource.data.durationMinutes <= 360;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 9. sleep_logs
+    match /sleep_logs/{logId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.durationMinutes is number
+        && request.resource.data.durationMinutes > 0
+        && request.resource.data.quality >= 1
+        && request.resource.data.quality <= 5;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 10. health_journal
+    match /health_journal/{entryId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.mood >= 1 && request.resource.data.mood <= 5
+        && request.resource.data.energy >= 1 && request.resource.data.energy <= 5;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 11. notifications
+    match /notifications/{notifId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming();
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 12. ai_conversations
+    match /ai_conversations/{convId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming() && request.resource.data.title is string;
+      allow update: if isOwnerResource() && isOwnerIncoming() && keepsOwnerUnchanged();
+      allow delete: if isOwnerResource();
+    }
+
+    // 13. ai_messages
+    match /ai_messages/{msgId} {
+      allow read: if isOwnerResource();
+      allow create: if isOwnerIncoming()
+        && request.resource.data.role in ['user', 'assistant']
+        && request.resource.data.content is string;
+      allow update: if false; // Tin nhắn AI bất biến sau khi ghi
+      allow delete: if isOwnerResource();
+    }
+
+    // Mặc định từ chối mọi collection không được khai báo
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
