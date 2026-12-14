@@ -122,6 +122,37 @@ describe('Repository Data Isolation & Export/Delete Integration', () => {
     expect(afterDeleteA.waterLogs).toHaveLength(0);
     expect(afterDeleteB.waterLogs).toHaveLength(1);
   });
+
+  it('xuất JSON từ máy A và nhập sang máy B (merge & replace) chuẩn hóa userId', async () => {
+    const repo = new LocalHealthRepository();
+    await repo.saveItem('water_logs', {
+      id: 'w_from_a',
+      userId: 'device_a',
+      amountMl: 400,
+      dateKey: '2026-12-14',
+      loggedAt: '2026-12-14T03:00:00.000Z'
+    });
+    await repo.saveItem('water_logs', {
+      id: 'w_existing_b',
+      userId: 'device_b',
+      amountMl: 200,
+      dateKey: '2026-12-14',
+      loggedAt: '2026-12-14T02:00:00.000Z'
+    });
+
+    const exportedFromA = await repo.exportAllData('device_a');
+    const importedMerge = await repo.importAllData('device_b', exportedFromA, 'merge');
+    expect(importedMerge).toBe(1);
+
+    const bAfterMerge = await repo.exportAllData('device_b');
+    expect(bAfterMerge.waterLogs).toHaveLength(2);
+    expect(bAfterMerge.waterLogs.every((w) => w.userId === 'device_b')).toBe(true);
+
+    await repo.importAllData('device_b', exportedFromA, 'replace');
+    const bAfterReplace = await repo.exportAllData('device_b');
+    expect(bAfterReplace.waterLogs).toHaveLength(1);
+    expect(bAfterReplace.waterLogs[0].id).toBe('w_from_a');
+  });
 });
 
 describe('Gemini AI Opt-in Consent Summary & Analytics Engine', () => {

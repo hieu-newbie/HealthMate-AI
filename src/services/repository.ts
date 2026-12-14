@@ -74,6 +74,11 @@ export interface HealthRepository {
     id: string
   ): Promise<void>;
   exportAllData(userId: string): Promise<UserHealthSnapshot>;
+  importAllData(
+    userId: string,
+    incoming: Partial<UserHealthSnapshot>,
+    strategy?: 'merge' | 'replace'
+  ): Promise<number>;
   deleteAllUserData(userId: string): Promise<void>;
 }
 
@@ -303,6 +308,48 @@ class FirestoreHealthRepository implements HealthRepository {
     await deleteDoc(doc(db, 'user_settings', userId));
     await deleteDoc(doc(db, 'users', userId));
   }
+
+  async importAllData(
+    userId: string,
+    incoming: Partial<UserHealthSnapshot>,
+    strategy: 'merge' | 'replace' = 'merge'
+  ): Promise<number> {
+    if (strategy === 'replace') {
+      await this.deleteAllUserData(userId);
+    }
+    let count = 0;
+    if (incoming.settings) {
+      await this.saveSettings({
+        ...DEFAULT_USER_SETTINGS(userId),
+        ...incoming.settings,
+        id: userId,
+        userId
+      });
+    }
+    const entries: Array<[Exclude<CollectionName, 'users' | 'user_settings'>, unknown[] | undefined]> = [
+      ['reminders', incoming.reminders],
+      ['water_logs', incoming.waterLogs],
+      ['eye_care_logs', incoming.eyeCareLogs],
+      ['medications', incoming.medications],
+      ['medication_logs', incoming.medicationLogs],
+      ['activity_logs', incoming.activityLogs],
+      ['sleep_logs', incoming.sleepLogs],
+      ['health_journal', incoming.healthJournal],
+      ['notifications', incoming.notifications],
+      ['ai_conversations', incoming.aiConversations],
+      ['ai_messages', incoming.aiMessages]
+    ];
+    for (const [col, list] of entries) {
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!item || typeof item !== 'object' || !('id' in item)) continue;
+        const normalized = { ...(item as { id: string; userId: string }), userId };
+        await this.saveItem(col, normalized);
+        count++;
+      }
+    }
+    return count;
+  }
 }
 
 // ============================================================================
@@ -452,6 +499,82 @@ export class LocalHealthRepository implements HealthRepository {
 
   async exportAllData(userId: string): Promise<UserHealthSnapshot> {
     return this.read(userId);
+  }
+
+  async importAllData(
+    userId: string,
+    incoming: Partial<UserHealthSnapshot>,
+    strategy: 'merge' | 'replace' = 'merge'
+  ): Promise<number> {
+    const current = strategy === 'replace' ? createEmptySnapshot(userId) : this.read(userId);
+    const mergeById = <T extends { id: string; userId: string }>(
+      baseList: T[],
+      incomingList?: T[]
+    ): { list: T[]; added: number } => {
+      if (!Array.isArray(incomingList)) return { list: baseList, added: 0 };
+      const map = new Map<string, T>();
+      baseList.forEach((item) => map.set(item.id, item));
+      let added = 0;
+      incomingList.forEach((item) => {
+        if (!item || typeof item !== 'object' || typeof item.id !== 'string') return;
+        map.set(item.id, { ...item, userId });
+        added++;
+      });
+      return { list: Array.from(map.values()), added };
+    };
+
+    let totalImported = 0;
+    const reminders = mergeById(current.reminders, incoming.reminders);
+    const waterLogs = mergeById(current.waterLogs, incoming.waterLogs);
+    const eyeCareLogs = mergeById(current.eyeCareLogs, incoming.eyeCareLogs);
+    const medications = mergeById(current.medications, incoming.medications);
+    const medicationLogs = mergeById(current.medicationLogs, incoming.medicationLogs);
+    const activityLogs = mergeById(current.activityLogs, incoming.activityLogs);
+    const sleepLogs = mergeById(current.sleepLogs, incoming.sleepLogs);
+    const healthJournal = mergeById(current.healthJournal, incoming.healthJournal);
+    const notifications = mergeById(current.notifications, incoming.notifications);
+    const aiConversations = mergeById(current.aiConversations, incoming.aiConversations);
+    const aiMessages = mergeById(current.aiMessages, incoming.aiMessages);
+
+    totalImported =
+      reminders.added +
+      waterLogs.added +
+      eyeCareLogs.added +
+      medications.added +
+      medicationLogs.added +
+      activityLogs.added +
+      sleepLogs.added +
+      healthJournal.added +
+      notifications.added +
+      aiConversations.added +
+      aiMessages.added;
+
+    const nextSnapshot: UserHealthSnapshot = {
+      profile: current.profile ?? incoming.profile ?? null,
+      settings: incoming.settings
+        ? {
+            ...DEFAULT_USER_SETTINGS(userId),
+            ...current.settings,
+            ...incoming.settings,
+            id: userId,
+            userId
+          }
+        : current.settings,
+      reminders: reminders.list,
+      waterLogs: waterLogs.list,
+      eyeCareLogs: eyeCareLogs.list,
+      medications: medications.list,
+      medicationLogs: medicationLogs.list,
+      activityLogs: activityLogs.list,
+      sleepLogs: sleepLogs.list,
+      healthJournal: healthJournal.list,
+      notifications: notifications.list,
+      aiConversations: aiConversations.list,
+      aiMessages: aiMessages.list
+    };
+
+    this.write(userId, nextSnapshot);
+    return totalImported;
   }
 
   async deleteAllUserData(userId: string): Promise<void> {

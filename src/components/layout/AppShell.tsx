@@ -152,15 +152,17 @@ export function AppShell() {
                 {user?.email}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => logout()}
-              title="Đăng xuất"
-              className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
-              aria-label="Đăng xuất"
-            >
-              <LogOut className="h-4.5 w-4.5" />
-            </button>
+            {mode === 'firebase' && (
+              <button
+                type="button"
+                onClick={() => logout()}
+                title="Đăng xuất"
+                className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                aria-label="Đăng xuất"
+              >
+                <LogOut className="h-4.5 w-4.5" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -190,16 +192,18 @@ export function AppShell() {
               </button>
             </div>
             {renderSidebarLinks()}
-            <div className="border-t border-slate-100 p-4 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => logout()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 py-2 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-                Đăng xuất
-              </button>
-            </div>
+            {mode === 'firebase' && (
+              <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 py-2 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Đăng xuất
+                </button>
+              </div>
+            )}
           </aside>
         </div>
       )}

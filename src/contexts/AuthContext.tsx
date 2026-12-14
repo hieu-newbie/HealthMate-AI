@@ -64,6 +64,18 @@ function getLocalAccounts(): LocalAccountRecord[] {
   }
 }
 
+function createDeviceAccount(): AuthUser {
+  const randomSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  return {
+    uid: `device_${randomSuffix}`,
+    email: 'Hồ sơ lưu trực tiếp trên thiết bị này',
+    displayName: 'Người dùng HealthMate'
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -104,14 +116,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return () => unsub();
     } else {
+      // Mỗi máy tự có một tài khoản thiết bị riêng — vào thẳng ứng dụng không cần đăng nhập
+      let activeUser: AuthUser | null = null;
       try {
         const raw = localStorage.getItem(LOCAL_AUTH_KEY);
         if (raw) {
-          setUser(JSON.parse(raw) as AuthUser);
+          activeUser = JSON.parse(raw) as AuthUser;
         }
       } catch {
-        setUser(null);
+        activeUser = null;
       }
+
+      if (!activeUser) {
+        activeUser = createDeviceAccount();
+        localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(activeUser));
+        const now = new Date().toISOString();
+        healthRepository
+          .upsertProfile({
+            uid: activeUser.uid,
+            email: activeUser.email,
+            displayName: activeUser.displayName,
+            timezone: VN_TIMEZONE,
+            fcmTokens: [],
+            createdAt: now,
+            updatedAt: now
+          })
+          .catch(() => {});
+      }
+
+      setUser(activeUser);
       setLoading(false);
     }
   }, [mode]);
@@ -260,8 +293,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       const remaining = getLocalAccounts().filter((a) => a.uid !== user.uid);
       localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(remaining));
-      localStorage.removeItem(LOCAL_AUTH_KEY);
-      setUser(null);
+      const fresh = createDeviceAccount();
+      localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(fresh));
+      setUser(fresh);
     }
   }, [mode, user]);
 

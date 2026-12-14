@@ -66,8 +66,12 @@ interface HealthDataContextValue {
   updateAiConversation: (id: string, patch: Partial<AiConversation>) => Promise<void>;
   deleteAiConversation: (id: string) => Promise<void>;
   addAiMessage: (msg: Omit<AiMessage, 'id' | 'userId' | 'createdAt'>) => Promise<AiMessage>;
-  // Privacy
+  // Privacy & JSON Transfer
   exportPersonalDataJson: () => Promise<string>;
+  importPersonalDataJson: (
+    rawJson: string,
+    strategy?: 'merge' | 'replace'
+  ) => Promise<{ importedCount: number }>;
   clearAllHealthData: () => Promise<void>;
 }
 
@@ -486,6 +490,51 @@ export function HealthDataProvider({ children }: { children: React.ReactNode }) 
     );
   }, [requireUid]);
 
+  const importPersonalDataJson = React.useCallback(
+    async (rawJson: string, strategy: 'merge' | 'replace' = 'merge') => {
+      const uid = requireUid();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawJson.trim());
+      } catch {
+        throw new Error('Mã JSON không đúng cú pháp. Vui lòng kiểm tra lại toàn bộ chuỗi JSON.');
+      }
+
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('Dữ liệu JSON không hợp lệ.');
+      }
+
+      const container = parsed as { data?: Partial<UserHealthSnapshot> } & Partial<UserHealthSnapshot>;
+      const snapshotPayload: Partial<UserHealthSnapshot> =
+        container.data && typeof container.data === 'object' ? container.data : container;
+
+      const knownKeys: Array<keyof UserHealthSnapshot> = [
+        'settings',
+        'reminders',
+        'waterLogs',
+        'eyeCareLogs',
+        'medications',
+        'medicationLogs',
+        'activityLogs',
+        'sleepLogs',
+        'healthJournal',
+        'notifications',
+        'aiConversations',
+        'aiMessages'
+      ];
+      const hasValidField = knownKeys.some((k) => k in snapshotPayload);
+      if (!hasValidField) {
+        throw new Error(
+          'JSON không chứa cấu trúc dữ liệu của HealthMate AI. Hãy dùng mã xuất từ mục Xuất dữ liệu JSON.'
+        );
+      }
+
+      const importedCount = await healthRepository.importAllData(uid, snapshotPayload, strategy);
+      return { importedCount };
+    },
+    [requireUid]
+  );
+
   const clearAllHealthData = React.useCallback(async () => {
     const uid = requireUid();
     await healthRepository.deleteAllUserData(uid);
@@ -524,6 +573,7 @@ export function HealthDataProvider({ children }: { children: React.ReactNode }) 
         deleteAiConversation,
         addAiMessage,
         exportPersonalDataJson,
+        importPersonalDataJson,
         clearAllHealthData
       }}
     >

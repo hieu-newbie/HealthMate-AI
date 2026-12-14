@@ -2,6 +2,9 @@ import * as React from 'react';
 import {
   User,
   Download,
+  Upload,
+  Copy,
+  FileJson,
   Trash2,
   Smartphone,
   Shield,
@@ -18,9 +21,9 @@ import { useToast } from '@/contexts/ToastContext';
 import type { ThemeMode } from '@/types/health';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Textarea } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ConfirmDialog } from '@/components/ui/dialog';
+import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,7 +32,13 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function SettingsPage() {
   const { user, mode, updateDisplayName, deleteAccountAndData } = useAuth();
-  const { data, updateSettings, exportPersonalDataJson, clearAllHealthData } = useHealthData();
+  const {
+    data,
+    updateSettings,
+    exportPersonalDataJson,
+    importPersonalDataJson,
+    clearAllHealthData
+  } = useHealthData();
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
 
@@ -48,6 +57,12 @@ export function SettingsPage() {
 
   const [clearDialogOpen, setClearDialogOpen] = React.useState(false);
   const [deleteAccDialogOpen, setDeleteAccDialogOpen] = React.useState(false);
+  const [importDialogOpen, setImportDialogOpen] = React.useState(false);
+  const [jsonInput, setJsonInput] = React.useState('');
+  const [importStrategy, setImportStrategy] = React.useState<'merge' | 'replace'>('merge');
+  const [importing, setImporting] = React.useState(false);
+
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [installPrompt, setInstallPrompt] = React.useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalledPwa, setIsInstalledPwa] = React.useState(false);
 
@@ -77,7 +92,7 @@ export function SettingsPage() {
     });
     toast({
       title: 'Đã lưu hồ sơ & mục tiêu sức khỏe',
-      description: 'Cài đặt sẽ được đồng bộ tới các thiết bị của bạn.'
+      description: 'Mọi thay đổi đã được lưu vào thiết bị này.'
     });
   };
 
@@ -87,10 +102,65 @@ export function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `healthmate-ai-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `healthmate-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast({ title: 'Đã xuất dữ liệu cá nhân (JSON)' });
+    toast({ title: 'Đã tải xuống file sao lưu JSON' });
+  };
+
+  const handleCopyJsonCode = async () => {
+    try {
+      const json = await exportPersonalDataJson();
+      await navigator.clipboard.writeText(json);
+      toast({
+        title: 'Đã sao chép mã JSON',
+        description: 'Bạn có thể dán mã này vào mục "Nhập mã JSON" trên máy khác.'
+      });
+    } catch {
+      toast({
+        title: 'Không thể sao chép tự động',
+        description: 'Hãy dùng nút "Tải file JSON" thay thế.',
+        variant: 'error'
+      });
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setJsonInput(text);
+      setImportDialogOpen(true);
+    } catch {
+      toast({ title: 'Không thể đọc file JSON đã chọn', variant: 'error' });
+    }
+  };
+
+  const handleConfirmImportJson = async () => {
+    if (!jsonInput.trim()) {
+      toast({ title: 'Vui lòng dán mã JSON trước khi nhập', variant: 'error' });
+      return;
+    }
+    setImporting(true);
+    try {
+      const { importedCount } = await importPersonalDataJson(jsonInput, importStrategy);
+      setImportDialogOpen(false);
+      setJsonInput('');
+      toast({
+        title: 'Nhập dữ liệu JSON thành công!',
+        description: `Đã đồng bộ ${importedCount} bản ghi sức khỏe (${importStrategy === 'merge' ? 'Gộp thêm' : 'Thay thế toàn bộ'}).`
+      });
+    } catch (err) {
+      toast({
+        title: 'Không thể nhập dữ liệu JSON',
+        description: err instanceof Error ? err.message : 'Định dạng JSON không hợp lệ.',
+        variant: 'error'
+      });
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleInstallPwa = async () => {
@@ -110,18 +180,18 @@ export function SettingsPage() {
         {/* Profile & Goals */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <User className="h-4.5 w-4.5 text-emerald-600" />
-                  Hồ sơ tài khoản & Mục tiêu cá nhân
+                  Hồ sơ thiết bị & Mục tiêu cá nhân
                 </CardTitle>
                 <CardDescription>
-                  Múi giờ chuẩn hệ thống: Asia/Ho_Chi_Minh (UTC+7)
+                  Mỗi máy có một hồ sơ riêng không cần đăng nhập · Múi giờ: Asia/Ho_Chi_Minh
                 </CardDescription>
               </div>
               <Badge variant={mode === 'firebase' ? 'emerald' : 'sky'}>
-                {mode === 'firebase' ? 'Cloud Sync (Firebase)' : 'Local Storage'}
+                {mode === 'firebase' ? 'Cloud Sync (Firebase)' : 'Tài khoản trên máy này'}
               </Badge>
             </div>
           </CardHeader>
@@ -129,7 +199,7 @@ export function SettingsPage() {
             <form onSubmit={handleSaveProfileAndGoals} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="set-name">Tên hiển thị</Label>
+                  <Label htmlFor="set-name">Tên hiển thị trên máy này</Label>
                   <Input
                     id="set-name"
                     value={displayName}
@@ -138,8 +208,8 @@ export function SettingsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="set-email">Email tài khoản</Label>
-                  <Input id="set-email" value={user?.email || ''} disabled />
+                  <Label htmlFor="set-id">Mã hồ sơ thiết bị</Label>
+                  <Input id="set-id" value={user?.uid || ''} disabled />
                 </div>
               </div>
 
@@ -299,38 +369,143 @@ export function SettingsPage() {
         </div>
       </div>
 
-      {/* Privacy: Export & Delete */}
+      {/* Export / Import JSON Transfer */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileJson className="h-5 w-5 text-sky-600" />
+            Xuất & Nhập dữ liệu qua mã JSON (Chuyển dữ liệu giữa các máy)
+          </CardTitle>
+          <CardDescription>
+            Xuất toàn bộ dữ liệu trên máy này thành file hoặc mã JSON, sau đó nhập trực tiếp trên máy khác mà không cần tạo tài khoản đăng nhập.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2.5">
+            <Button onClick={handleExportJson}>
+              <Download className="h-4 w-4" />
+              Tải file sao lưu (.json)
+            </Button>
+            <Button variant="sky" onClick={handleCopyJsonCode}>
+              <Copy className="h-4 w-4" />
+              Sao chép mã JSON
+            </Button>
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="h-4 w-4" />
+              Nhập từ file (.json)
+            </Button>
+            <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+              <FileJson className="h-4 w-4 text-emerald-600" />
+              Dán mã JSON để nhập
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportFile}
+              className="hidden"
+              aria-label="Chọn file JSON sao lưu"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Privacy: Clear & Reset */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-emerald-600" />
-            Quyền riêng tư, Xuất & Xóa dữ liệu cá nhân
+            Quản lý dữ liệu trên thiết bị này
           </CardTitle>
           <CardDescription>
-            Bạn toàn quyền kiểm soát toàn bộ dữ liệu trong 13 collections của mình
+            Bạn toàn quyền xóa sạch nhật ký hoặc tạo lại hồ sơ mới hoàn toàn
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={handleExportJson}>
-            <Download className="h-4 w-4" />
-            Xuất toàn bộ dữ liệu (JSON)
-          </Button>
           <Button variant="outline" onClick={() => setClearDialogOpen(true)}>
             <Trash2 className="h-4 w-4 text-amber-600" />
             Xóa toàn bộ nhật ký sức khỏe
           </Button>
           <Button variant="destructive" onClick={() => setDeleteAccDialogOpen(true)}>
             <Trash2 className="h-4 w-4" />
-            Xóa vĩnh viễn tài khoản & dữ liệu
+            Đặt lại hồ sơ thiết bị mới
           </Button>
         </CardContent>
       </Card>
+
+      {/* Import JSON Modal */}
+      <Dialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        title="Nhập dữ liệu từ mã JSON"
+        description="Dán mã JSON đã xuất từ HealthMate AI ở máy khác để đồng bộ vào máy này."
+        maxWidthClass="max-w-xl"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Chế độ nhập dữ liệu</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setImportStrategy('merge')}
+                className={`rounded-xl border p-3 text-left text-xs transition-all cursor-pointer ${
+                  importStrategy === 'merge'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200'
+                    : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <p className="font-bold">Gộp thêm (Khuyên dùng)</p>
+                <p className="mt-0.5 opacity-80">Giữ dữ liệu máy hiện tại và bổ sung các mục mới.</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportStrategy('replace')}
+                className={`rounded-xl border p-3 text-left text-xs transition-all cursor-pointer ${
+                  importStrategy === 'replace'
+                    ? 'border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/50 dark:text-rose-200'
+                    : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <p className="font-bold">Thay thế toàn bộ</p>
+                <p className="mt-0.5 opacity-80">Xóa dữ liệu cũ trên máy này và dùng đúng bản JSON.</p>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="import-json-textarea">Nội dung mã JSON</Label>
+            <Textarea
+              id="import-json-textarea"
+              rows={8}
+              placeholder='{"app": "HealthMate AI", "data": { ... }}'
+              value={jsonInput}
+              onChange={(e) => setJsonInput(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={importing}
+              onClick={() => setImportDialogOpen(false)}
+            >
+              Hủy
+            </Button>
+            <Button type="button" disabled={importing} onClick={handleConfirmImportJson}>
+              <Upload className="h-4 w-4" />
+              {importing ? 'Đang nhập...' : 'Xác nhận nhập JSON'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       <ConfirmDialog
         open={clearDialogOpen}
         onOpenChange={setClearDialogOpen}
         title="Xóa toàn bộ dữ liệu sức khỏe?"
-        description="Mọi lịch sử uống nước, chăm sóc mắt, thuốc, vận động, giấc ngủ, nhật ký và hội thoại AI sẽ bị xóa vĩnh viễn. Nên xuất JSON sao lưu trước."
+        description="Mọi lịch sử uống nước, chăm sóc mắt, thuốc, vận động, giấc ngủ, nhật ký và hội thoại AI trên máy này sẽ bị xóa. Nên tải file JSON sao lưu trước."
         confirmLabel="Xác nhận xóa dữ liệu"
         destructive
         onConfirm={async () => {
@@ -342,13 +517,13 @@ export function SettingsPage() {
       <ConfirmDialog
         open={deleteAccDialogOpen}
         onOpenChange={setDeleteAccDialogOpen}
-        title="Xóa vĩnh viễn tài khoản?"
-        description="Tài khoản và toàn bộ dữ liệu của bạn sẽ bị xóa hoàn toàn và không thể khôi phục."
-        confirmLabel="Xóa tài khoản"
+        title="Đặt lại hồ sơ thiết bị mới?"
+        description="Toàn bộ dữ liệu cũ sẽ bị xóa và máy này sẽ khởi tạo một hồ sơ trống mới hoàn toàn."
+        confirmLabel="Đặt lại hồ sơ"
         destructive
         onConfirm={async () => {
           await deleteAccountAndData();
-          toast({ title: 'Đã xóa tài khoản và dữ liệu cá nhân', variant: 'info' });
+          toast({ title: 'Đã tạo mới hồ sơ trên thiết bị', variant: 'info' });
         }}
       />
     </div>
