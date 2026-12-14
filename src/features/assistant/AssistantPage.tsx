@@ -14,6 +14,7 @@ import { useHealthData } from '@/contexts/HealthDataContext';
 import { useToast } from '@/contexts/ToastContext';
 import {
   buildConsentedHealthSummary,
+  checkLocalAiBackendHealth,
   sendHealthAssistantMessage
 } from '@/services/aiClient';
 import { isFirebaseConfigured } from '@/lib/firebase';
@@ -58,7 +59,14 @@ export function AssistantPage() {
   const [input, setInput] = React.useState('');
   const [sending, setSending] = React.useState(false);
   const [deleteConvId, setDeleteConvId] = React.useState<string | null>(null);
+  const [aiBackendOnline, setAiBackendOnline] = React.useState<boolean>(isFirebaseConfigured);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    checkLocalAiBackendHealth().then((status) => {
+      setAiBackendOnline(status.available);
+    });
+  }, []);
 
   React.useEffect(() => {
     if (!activeConvId && data.aiConversations.length > 0) {
@@ -164,14 +172,14 @@ export function AssistantPage() {
         </p>
       </div>
 
-      {!isFirebaseConfigured && (
+      {!aiBackendOnline && (
         <div className="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50/80 p-4 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-200">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
           <p className="leading-relaxed">
             <strong>Yêu cầu Backend để kích hoạt Gemini AI:</strong> Để bảo mật tuyệt đối API Key,
-            Gemini API chỉ được gọi từ Firebase Cloud Function (<code>healthAssistantChat</code> với{' '}
-            <code>GEMINI_API_KEY</code> trong Secret Manager). Hãy hoàn tất bước cấu hình trong{' '}
-            <code>DEPLOYMENT.md</code> để chat trực tiếp với Gemini 4 Hydrogen.
+            Gemini API chỉ được gọi từ Backend (<code>functions/local-ai-server.mjs</code> ở cục bộ
+            hoặc Cloud Function <code>healthAssistantChat</code> trên Firebase). Hãy chạy{' '}
+            <code>npm run ai:server</code> hoặc cấu hình theo <code>DEPLOYMENT.md</code>.
           </p>
         </div>
       )}

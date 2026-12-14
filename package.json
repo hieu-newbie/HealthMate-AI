@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "ai:server": "node functions/local-ai-server.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint src",
     "preview": "vite preview",

@@ -128,13 +128,44 @@ export function buildConsentedHealthSummary(
   return summary;
 }
 
+export async function checkLocalAiBackendHealth(): Promise<{
+  available: boolean;
+  model?: string;
+}> {
+  if (isFirebaseConfigured) return { available: true, model: 'gemini-4-hydrogen' };
+  try {
+    const res = await fetch('/api/ai/health', { method: 'GET' });
+    if (!res.ok) return { available: false };
+    const data = (await res.json()) as { configured?: boolean; model?: string };
+    return { available: Boolean(data.configured), model: data.model };
+  } catch {
+    return { available: false };
+  }
+}
+
 export async function sendHealthAssistantMessage(
   payload: AiChatRequestPayload
 ): Promise<AiChatResponsePayload> {
   if (!isFirebaseConfigured) {
-    throw new Error(
-      'GEMINI_BACKEND_NOT_CONFIGURED: Chức năng Trợ lý Gemini AI gọi API an toàn từ Firebase Cloud Functions (không đặt API Key trên trình duyệt). Hãy cấu hình Firebase Project và thiết lập GEMINI_API_KEY qua Firebase Secret Manager theo hướng dẫn trong DEPLOYMENT.md.'
-    );
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const body = (await res.json().catch(() => ({}))) as Partial<AiChatResponsePayload> & {
+      error?: string;
+    };
+    if (!res.ok || !body.reply) {
+      throw new Error(
+        body.error ||
+          'Backend Gemini AI cục bộ chưa sẵn sàng. Hãy chạy `npm run ai:server` hoặc cấu hình Firebase Cloud Functions theo DEPLOYMENT.md.'
+      );
+    }
+    return {
+      reply: body.reply,
+      interactionId: body.interactionId,
+      model: body.model
+    };
   }
 
   const services = getFirebaseServices();
