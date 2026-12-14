@@ -42,6 +42,67 @@ const QUICK_PROMPTS = [
   'Giải thích ý nghĩa tỷ lệ hoàn thành thói quen và cách cải thiện bền vững'
 ];
 
+/** Render Markdown đơn giản an toàn (in đậm **text**, danh sách * / -, xuống dòng) không dùng innerHTML */
+function renderInlineBold(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedMessageContent({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: string) => {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`${keyPrefix}-ul`} className="my-1.5 list-disc space-y-1 pl-5">
+        {listItems.map((item, i) => (
+          <li key={i}>{renderInlineBold(item)}</li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    const bulletMatch = trimmed.match(/^(?:[-*•]|\d+\.)\s+(.*)$/);
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1]);
+      return;
+    }
+    flushList(`l-${idx}`);
+    if (!trimmed) {
+      blocks.push(<div key={`sp-${idx}`} className="h-1.5" />);
+    } else if (trimmed.startsWith('### ')) {
+      blocks.push(
+        <p key={`h3-${idx}`} className="mt-2 font-bold">
+          {renderInlineBold(trimmed.slice(4))}
+        </p>
+      );
+    } else {
+      blocks.push(
+        <p key={`p-${idx}`} className="leading-relaxed">
+          {renderInlineBold(rawLine)}
+        </p>
+      );
+    }
+  });
+  flushList('end');
+
+  return <div className="space-y-1">{blocks}</div>;
+}
+
 export function AssistantPage() {
   const {
     data,
@@ -105,10 +166,12 @@ export function AssistantPage() {
 
     setSending(true);
     setInput('');
+    let targetConvId = activeConversation?.id ?? null;
     try {
       let conv = activeConversation;
       if (!conv) {
         conv = await createAiConversation(content.slice(0, 48), selectedCategories);
+        targetConvId = conv.id;
         setActiveConvId(conv.id);
       }
 
@@ -147,9 +210,9 @@ export function AssistantPage() {
         description: msg,
         variant: 'error'
       });
-      if (activeConvId) {
+      if (targetConvId) {
         await addAiMessage({
-          conversationId: activeConvId,
+          conversationId: targetConvId,
           role: 'assistant',
           content: `⚠️ ${msg}`
         });
@@ -309,7 +372,11 @@ export function AssistantPage() {
                         : 'border border-slate-200/80 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100'
                     }`}
                   >
-                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                    {msg.role === 'assistant' ? (
+                      <FormattedMessageContent content={msg.content} />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                    )}
                     <div
                       className={`mt-1.5 flex items-center justify-between gap-3 text-[10px] ${
                         msg.role === 'user' ? 'text-emerald-100' : 'text-slate-400'

@@ -120,7 +120,7 @@ export function AnalyticsPage() {
           <p className="mt-2 font-display text-3xl font-extrabold text-slate-900 dark:text-white">
             {result.totals.avgSleepMinutes > 0
               ? formatMinutesAsHours(result.totals.avgSleepMinutes)
-              : '0 phút'}
+              : 'Chưa ghi'}
           </p>
           <p className="mt-1 text-[11px] text-slate-400">
             {result.totals.journalCount} bài nhật ký trong kỳ
