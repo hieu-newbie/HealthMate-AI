@@ -158,7 +158,7 @@ export async function sendHealthAssistantMessage(
     if (!res.ok || !body.reply) {
       throw new Error(
         body.error ||
-          'Backend Gemini AI cục bộ chưa sẵn sàng. Hãy chạy `npm run ai:server` hoặc cấu hình Firebase Cloud Functions theo DEPLOYMENT.md.'
+          'Backend Gemini AI chưa sẵn sàng. Nếu đang chạy trên Vercel, hãy thêm biến môi trường GEMINI_API_KEY trong Vercel Project Settings rồi Redeploy.'
       );
     }
     return {
