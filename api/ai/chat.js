@@ -11,12 +11,11 @@ NGUYÊN TẮC BẮT BUỘC:
 5. Trả lời bằng tiếng Việt rõ ràng, có cấu trúc gạch đầu dòng ngắn gọn, dễ đọc. Luôn giữ thái độ tôn trọng và khuyến khích tích cực.
 `.trim();
 
-function buildPrompt(
-  message: string,
-  sharedCategories: string[],
-  consentedSummary: Record<string, unknown>
-): string {
-  if (sharedCategories.length === 0 || Object.keys(consentedSummary).length === 0) {
+function buildPrompt(message, sharedCategories, consentedSummary) {
+  if (!Array.isArray(sharedCategories) || sharedCategories.length === 0) {
+    return message;
+  }
+  if (!consentedSummary || Object.keys(consentedSummary).length === 0) {
     return message;
   }
   return [
@@ -28,7 +27,7 @@ function buildPrompt(
   ].join('\n');
 }
 
-export async function POST(request: Request) {
+export async function POST(request) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return Response.json(
@@ -40,9 +39,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let payload: Record<string, unknown>;
+  let payload;
   try {
-    payload = (await request.json()) as Record<string, unknown>;
+    payload = await request.json();
   } catch {
     return Response.json({ error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
   }
@@ -56,11 +55,11 @@ export async function POST(request: Request) {
   }
 
   const sharedCategories = Array.isArray(payload?.sharedCategories)
-    ? payload.sharedCategories.filter((x): x is string => typeof x === 'string').slice(0, 6)
+    ? payload.sharedCategories.filter((x) => typeof x === 'string').slice(0, 6)
     : [];
   const consentedSummary =
     payload?.consentedSummary && typeof payload.consentedSummary === 'object'
-      ? (payload.consentedSummary as Record<string, unknown>)
+      ? payload.consentedSummary
       : {};
   const previousInteractionId =
     typeof payload?.previousInteractionId === 'string'
@@ -97,7 +96,8 @@ export async function POST(request: Request) {
     console.error('[HealthMate Vercel AI] Error:', errName);
     return Response.json(
       {
-        error: 'Không thể kết nối tới Gemini API lúc này. Vui lòng kiểm tra GEMINI_API_KEY trên Vercel hoặc thử lại sau.'
+        error:
+          'Không thể kết nối tới Gemini API lúc này. Vui lòng kiểm tra GEMINI_API_KEY trên Vercel hoặc thử lại sau.'
       },
       { status: 502, headers: { 'Cache-Control': 'no-store' } }
     );

@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|icons/|sw\\.js|registerSW\\.js|manifest\\.webmanifest|firebase-messaging-sw\\.js|workbox-).*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
